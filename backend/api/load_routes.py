@@ -42,7 +42,7 @@ async def appliance_catalog():
 
 
 @router.post("/analyze")
-async def analyze(request: LoadAnalysisRequest):
+def analyze(request: LoadAnalysisRequest):
     try:
         items = []
 

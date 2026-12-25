@@ -7,8 +7,12 @@ Enter your home appliances and Solar Guide AI estimates your electricity load, r
 ## Features
 
 - **Solar Calculator**: connected load, peak load, and daily and monthly energy use from a list of appliances
-- **System sizing**: solar panel, battery and inverter recommendations
-- **System Design**: 3D workspace with a solar, battery and grid energy simulation
+- **Add with AI**: describe your appliances in English or Roman Urdu and Gemini fills in the list
+- **System sizing**: solar panel, battery and inverter recommendations for your backup hours and local sun hours
+- **24-hour simulation**: hourly solar, grid and battery chart, with or without grid electricity
+- **Savings**: monthly and yearly savings and payback time from your own electricity price and system cost
+- **Reports**: a report you can print or save as PDF
+- **System Design**: 3D workspace that simulates your calculated system
 - **Components**: library of solar components with specifications and selection guides
 - **AI Assistant**: solar questions answered by Google Gemini, in English or Roman Urdu
 
@@ -96,6 +100,15 @@ Open http://localhost:5173.
 | POST | `/api/solar/simulate` | Energy flow simulation |
 | POST | `/api/orchestrator/analyze` | Full multi-agent analysis |
 | POST | `/api/assistant/chat` | AI assistant |
+| POST | `/api/assistant/extract-appliances` | Read appliances from a description |
+
+## Tests
+
+```bash
+cd backend
+pip install pytest httpx
+python -m pytest
+```
 
 ## Project structure
 
@@ -105,6 +118,7 @@ backend/
   api/            API routes
   calculations/   Load, sizing and simulation formulas
   data/           Appliance catalog
+  tests/          API tests
   main.py         FastAPI application
 frontend/
   src/            React application

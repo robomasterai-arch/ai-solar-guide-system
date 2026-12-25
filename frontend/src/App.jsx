@@ -12,6 +12,10 @@ import {
 
 import "./App.css";
 
+import Report from "./components/Report";
+import DayChart from "./components/DayChart";
+import AiApplianceInput from "./components/AiApplianceInput";
+
 const SolarWorkspace = lazy(
   () => import("./components/solar/SolarWorkspace")
 );
@@ -720,16 +724,53 @@ const COMPONENT_SPEC_FIELDS = {
 };
 
 /* =================================
+   SAVED PLAN
+================================= */
+
+const STORAGE_KEY = "solar-guide-plan";
+
+const DEFAULT_SETTINGS = {
+  backup_hours: 8,
+  peak_sun_hours: 5,
+  electricity_rate: "",
+  system_cost: "",
+  grid_available: true
+};
+
+// On phones the side panels cover the page, so they start closed.
+const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+
+function loadPlan() {
+  try {
+    const plan = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+    return {
+      appliances: Array.isArray(plan.appliances) ? plan.appliances : [],
+      settings: { ...DEFAULT_SETTINGS, ...plan.settings }
+    };
+  } catch {
+    return { appliances: [], settings: DEFAULT_SETTINGS };
+  }
+}
+
+/* =================================
    MAIN APPLICATION
 ================================= */
 
 function App() {
   const [active, setActive] = useState("Overview");
-  const [navOpen, setNavOpen] = useState(true);
-  const [assistantOpen, setAssistantOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(() => !isPhone());
+  const [assistantOpen, setAssistantOpen] = useState(
+    () => !isPhone()
+  );
 
   const [catalog, setCatalog] = useState([]);
-  const [appliances, setAppliances] = useState([]);
+  const [appliances, setAppliances] = useState(
+    () => loadPlan().appliances
+  );
+  const [settings, setSettings] = useState(
+    () => loadPlan().settings
+  );
 
   const [result, setResult] = useState(null);
   const [solarResult, setSolarResult] = useState(null);
@@ -739,9 +780,39 @@ function App() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // undefined = checking, null = backend not reachable
+  const [health, setHealth] = useState(undefined);
+
   const [componentSearch, setComponentSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedComponent, setSelectedComponent] = useState(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ appliances, settings })
+      );
+    } catch {
+      // Storage can be blocked; the app still works without saving.
+    }
+  }, [appliances, settings]);
+
+  useEffect(() => {
+    async function checkHealth() {
+      try {
+        const response = await fetch(`${API}/health`);
+        setHealth(response.ok ? await response.json() : null);
+      } catch {
+        setHealth(null);
+      }
+    }
+
+    checkHealth();
+    const timer = setInterval(checkHealth, 30000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     async function loadCatalog() {
@@ -806,7 +877,37 @@ function App() {
     resetResults();
   }
 
+  function addFromAi(items) {
+    setAppliances((previous) => [
+      ...previous,
+      ...items.map((item) => ({
+        ...item,
+        rowId: crypto.randomUUID(),
+        catalogId: "custom"
+      }))
+    ]);
+
+    resetResults();
+  }
+
+  function updateSetting(field, value) {
+    setSettings((previous) => ({ ...previous, [field]: value }));
+    resetResults();
+  }
+
   function selectAppliance(rowId, catalogId) {
+    if (catalogId === "custom") {
+      setAppliances((previous) =>
+        previous.map((item) =>
+          item.rowId === rowId
+            ? { ...item, catalogId, name: "" }
+            : item
+        )
+      );
+      resetResults();
+      return;
+    }
+
     const selected = catalog.find(
       (item) => String(item.id) === String(catalogId)
     );
@@ -861,7 +962,7 @@ function App() {
 
     const invalid = appliances.some(
       (item) =>
-        !item.name ||
+        !item.name.trim() ||
         !Number.isFinite(Number(item.watts)) ||
         Number(item.watts) <= 0 ||
         !Number.isInteger(Number(item.quantity)) ||
@@ -872,7 +973,22 @@ function App() {
     );
 
     if (invalid) {
-      setError("Please check appliance watts, quantity and hours.");
+      setError("Please check appliance name, watts, quantity and hours.");
+      return;
+    }
+
+    const backupHours = Number(settings.backup_hours);
+    const sunHours = Number(settings.peak_sun_hours);
+
+    if (
+      !(backupHours > 0 && backupHours <= 48) ||
+      !(sunHours >= 1 && sunHours <= 7.5) ||
+      Number(settings.electricity_rate) < 0 ||
+      Number(settings.system_cost) < 0
+    ) {
+      setError(
+        "Backup must be up to 48 hours, sun hours 1 to 7.5, and prices positive."
+      );
       return;
     }
 
@@ -897,10 +1013,13 @@ function App() {
               quantity: Number(item.quantity),
               hours_per_day: Number(item.hours_per_day)
             })),
-            backup_hours: 8,
+            backup_hours: backupHours,
+            peak_sun_hours: sunHours,
+            electricity_rate: Number(settings.electricity_rate) || null,
+            system_cost: Number(settings.system_cost) || null,
             sunlight_percent: 100,
             battery_soc_percent: 50,
-            grid_available: true
+            grid_available: settings.grid_available
           })
         }
       );
@@ -1003,6 +1122,9 @@ function App() {
   const batterySOC =
     energyBattery.current_soc_percent ?? 0;
 
+  const day = multiAgentResult?.daily_simulation;
+  const savings = multiAgentResult?.savings;
+
   const assistantContext = {
     current_page: active,
 
@@ -1017,6 +1139,19 @@ function App() {
     solar_recommendation: solarResult,
     multi_agent_analysis: multiAgentResult
   };
+
+  // The system calculated by the user, for the 3D workspace.
+  const calculatedSystem =
+    solar.installed_capacity_kw && battery.estimated_capacity_kwh
+      ? {
+          panelCount: solar.number_of_panels,
+          panelCapacityWatts: Math.round(
+            solar.installed_capacity_kw * 1000
+          ),
+          batteryCapacityKwh: battery.estimated_capacity_kwh,
+          loadWatts: summary.estimated_peak_load_watts
+        }
+      : null;
 
   const agentNames = {
     load_agent: "Load Agent",
@@ -1057,6 +1192,8 @@ function App() {
                 } else {
                   setActive(item);
                 }
+
+                if (isPhone()) setNavOpen(false);
               }}
             >
               {item}
@@ -1085,7 +1222,16 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            <span className="status">● System Online</span>
+            <span
+              className={`status ${health === null ? "offline" : ""}`}
+            >
+              ●{" "}
+              {health === undefined
+                ? "Checking..."
+                : health
+                  ? "Backend Online"
+                  : "Backend Offline"}
+            </span>
 
             <button
               className="panel-toggle"
@@ -1116,6 +1262,32 @@ function App() {
                 Start Solar Calculation →
               </button>
             </div>
+
+            {result && day && (
+              <>
+                <h2 className="overview-title">Your system</h2>
+                <div className="result-grid">
+                  <div className="result-card">
+                    <span>Solar Panels</span>
+                    <strong>
+                      {solar.number_of_panels} ({solar.installed_capacity_kw} kW)
+                    </strong>
+                  </div>
+                  <div className="result-card">
+                    <span>Battery</span>
+                    <strong>{battery.estimated_capacity_kwh} kWh</strong>
+                  </div>
+                  <div className="result-card">
+                    <span>Inverter</span>
+                    <strong>{inverter.recommended_capacity_kw} kW</strong>
+                  </div>
+                  <div className="result-card">
+                    <span>Energy From Solar</span>
+                    <strong>{day.totals.solar_share_percent}%</strong>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
         )}
 
@@ -1138,6 +1310,8 @@ function App() {
                 + Add Appliance
               </button>
             </div>
+
+            <AiApplianceInput onAdd={addFromAi} />
 
             {catalogLoading && (
               <p>Loading appliance catalog...</p>
@@ -1168,7 +1342,20 @@ function App() {
                         {option.name}
                       </option>
                     ))}
+                    <option value="custom">Other (type name)</option>
                   </select>
+
+                  {item.catalogId === "custom" && (
+                    <input
+                      aria-label="Appliance name"
+                      placeholder="Appliance name"
+                      maxLength={100}
+                      value={item.name}
+                      onChange={(e) =>
+                        updateAppliance(item.rowId, "name", e.target.value)
+                      }
+                    />
+                  )}
                 </div>
 
                 <div className="field">
@@ -1240,13 +1427,54 @@ function App() {
               </div>
             )}
 
+            <h3 className="settings-title">System settings</h3>
+
+            <div className="settings-grid">
+              {[
+                ["backup_hours", "Backup hours", 1, 48, "1"],
+                ["peak_sun_hours", "Peak sun hours / day", 1, 7.5, "0.1"],
+                ["electricity_rate", "Price per unit (kWh)", 0, null, "any"],
+                ["system_cost", "Total system cost", 0, null, "any"]
+              ].map(([field, label, min, max, step]) => (
+                <div className="field" key={field}>
+                  <label htmlFor={field}>{label}</label>
+                  <input
+                    id={field}
+                    type="number"
+                    min={min}
+                    max={max ?? undefined}
+                    step={step}
+                    placeholder={min === 0 ? "Optional" : undefined}
+                    value={settings[field]}
+                    onChange={(e) => updateSetting(field, e.target.value)}
+                  />
+                </div>
+              ))}
+
+              <label className="settings-check">
+                <input
+                  type="checkbox"
+                  checked={settings.grid_available}
+                  onChange={(e) =>
+                    updateSetting("grid_available", e.target.checked)
+                  }
+                />
+                Grid electricity available
+              </label>
+            </div>
+
+            <p className="settings-hint">
+              Uncheck the grid to test load shedding or an off-grid home.
+              Use the same currency for both prices.
+            </p>
+
             <button
               className="calculate-button"
               onClick={calculateLoad}
               disabled={loading || appliances.length === 0}
             >
               {loading
-                ? "Running 6 AI Agents..."
+                ? "Running analysis..."
                 : "Calculate Load & Solar System"}
             </button>
 
@@ -1390,6 +1618,81 @@ function App() {
                   </div>
                 )}
 
+                {day && (
+                  <div className="results">
+                    <h2>Typical Day (24 Hours)</h2>
+
+                    <div className="result-grid">
+                      <div className="result-card">
+                        <span>Energy From Solar</span>
+                        <strong>{day.totals.solar_share_percent}%</strong>
+                      </div>
+                      <div className="result-card">
+                        <span>Bought From Grid</span>
+                        <strong>{day.totals.grid_import_kwh} kWh</strong>
+                      </div>
+                      <div className="result-card">
+                        <span>
+                          {settings.grid_available
+                            ? "Sent To Grid"
+                            : "Unused Solar"}
+                        </span>
+                        <strong>
+                          {settings.grid_available
+                            ? day.totals.grid_export_kwh
+                            : day.totals.curtailed_kwh}{" "}
+                          kWh
+                        </strong>
+                      </div>
+                    </div>
+
+                    {day.totals.unserved_kwh > 0 && (
+                      <p className="error-message">
+                        Without the grid, {day.totals.unserved_kwh} kWh per day
+                        is not covered. Try more backup hours, a lower sun-hours
+                        value (this adds panels) or less usage.
+                      </p>
+                    )}
+
+                    <DayChart hours={day.hours} />
+
+                    <p>
+                      <small>{day.assumptions.join(" ")}</small>
+                    </p>
+                  </div>
+                )}
+
+                {savings && (
+                  <div className="results">
+                    <h2>Estimated Savings</h2>
+
+                    <div className="result-grid">
+                      <div className="result-card">
+                        <span>Per Month</span>
+                        <strong>
+                          {savings.monthly_savings.toLocaleString()}
+                        </strong>
+                      </div>
+                      <div className="result-card">
+                        <span>Per Year</span>
+                        <strong>
+                          {savings.yearly_savings.toLocaleString()}
+                        </strong>
+                      </div>
+                      {savings.payback_years !== null && (
+                        <div className="result-card">
+                          <span>System Pays Back In</span>
+                          <strong>{savings.payback_years} years</strong>
+                        </div>
+                      )}
+                    </div>
+
+                    <p>
+                      <small>{savings.note}</small>
+                    </p>
+                  </div>
+                )}
+
                 {multiAgentResult?.energy_flow_analysis && (
                   <div className="results">
                     <h2>Energy Flow Analysis</h2>
@@ -1416,13 +1719,25 @@ function App() {
                       </div>
 
                       <div className="result-card">
+                        <span>Grid Export</span>
+                        <strong>
+                          {energySolar.grid_export_watts ?? 0} W
+                        </strong>
+                      </div>
+
+                      <div className="result-card">
                         <span>Battery Charge Level</span>
                         <strong>{batterySOC}%</strong>
                       </div>
 
                       <div className="result-card">
                         <span>Energy Flow Status</span>
-                        <strong>{energyFlow.status || "Unknown"}</strong>
+                        <strong>
+                          {(energyFlow.status || "unknown").replaceAll(
+                            "_",
+                            " "
+                          )}
+                        </strong>
                       </div>
                     </div>
 
@@ -1473,7 +1788,7 @@ function App() {
               </div>
             }
           >
-            <SolarWorkspace />
+            <SolarWorkspace system={calculatedSystem} />
           </Suspense>
         )}
 
@@ -1859,25 +2174,33 @@ function App() {
           </section>
         )}
 
-        {/* OTHER PAGES */}
+        {/* REPORTS */}
 
-        {active !== "Overview" &&
-          active !== "Solar Calculator" &&
-          active !== "System Design" &&
-          active !== "Components" && (
-            <div className="empty-state">
-              <h2>{active}</h2>
-
-              <p>
-                This workspace will be developed in the next
-                development phase.
-              </p>
-            </div>
-          )}
+        {active === "Reports" && (
+          <Report
+            appliances={appliances}
+            summary={summary}
+            solar={solar}
+            battery={battery}
+            inverter={inverter}
+            explanation={
+              multiAgentResult?.ai_explanation?.status === "success"
+                ? result?.ai_explanation
+                : null
+            }
+            day={day}
+            savings={savings}
+            ready={Boolean(result)}
+            onStart={() => setActive("Solar Calculator")}
+          />
+        )}
       </main>
 
       {assistantOpen && (
-        <Assistant solarContext={assistantContext} />
+        <Assistant
+          solarContext={assistantContext}
+          health={health}
+        />
       )}
     </div>
   );

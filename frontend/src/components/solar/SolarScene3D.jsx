@@ -161,10 +161,10 @@ function SolarPanel({ position }) {
 // --------------------------------
 
 function SolarArray({ panelCount, generation }) {
-  const safeCount = Math.max(
-    1,
-    Math.min(20, Math.floor(getNumber(panelCount) || 1))
-  );
+  const totalCount = Math.max(1, Math.floor(getNumber(panelCount) || 1));
+
+  // Draw at most 20 panels; the label still shows the real total.
+  const safeCount = Math.min(20, totalCount);
 
   const columns = Math.min(4, safeCount);
 
@@ -187,7 +187,7 @@ function SolarArray({ panelCount, generation }) {
       })}
 
       <Label position={[0, 2.2, -1]}>
-        SOLAR ARRAY ({safeCount} PANELS)
+        SOLAR ARRAY ({totalCount} {totalCount === 1 ? "PANEL" : "PANELS"})
       </Label>
 
       <Label position={[0, 1.65, 0.5]}>
@@ -495,6 +495,7 @@ function Scene({
   );
 
   const homeLoad = getNumber(
+    load.demand_watts ??
     load.connected_load_watts ??
     load.total_load_watts ??
     load.load_watts ??

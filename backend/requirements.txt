@@ -3,4 +3,3 @@ uvicorn[standard]
 pydantic-settings
 python-dotenv
 google-genai
-langgraph

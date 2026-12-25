@@ -9,9 +9,13 @@ def simulate_solar_system(
     performance_ratio: float = 0.80,
     battery_charge_efficiency: float = 0.90,
     battery_discharge_efficiency: float = 0.90,
-    max_battery_power_watts: float = 500,
+    max_battery_power_watts: float | None = None,
     grid_available: bool = True,
 ) -> dict:
+
+    # A typical battery can charge or discharge at half its capacity per hour.
+    if max_battery_power_watts is None:
+        max_battery_power_watts = max(500, battery_capacity_kwh * 500)
 
     values = [
         panel_capacity_watts,

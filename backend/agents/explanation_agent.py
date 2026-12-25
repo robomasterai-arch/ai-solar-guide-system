@@ -81,7 +81,13 @@ Include starting and ending SOC when available.
 ## 8. Grid Import and Export
 Explain grid import and export using the actual supplied values.
 
-## 9. Important Warnings
+## 9. Typical Day and Savings
+Use typical_day_totals to explain how much of the daily energy comes from
+solar. If savings is provided, explain it using the supplied values without
+assuming a currency. If unserved_kwh is above zero, clearly say the system
+cannot fully supply the home and suggest more backup hours or more panels.
+
+## 10. Important Warnings
 Mention preliminary estimates, equipment limitations,
 and the need for qualified professional verification.
 

@@ -1,14 +1,25 @@
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import "./Assistant.css";
 
 const API = "/api/assistant/chat";
 
-export default function Assistant({ solarContext }) {
+export default function Assistant({ solarContext, health }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const geminiStatus =
+    health === undefined
+      ? "Checking..."
+      : health === null
+        ? "Backend offline"
+        : health.gemini_configured
+          ? "Gemini key added"
+          : "Gemini key missing";
 
   async function sendMessage(text = input) {
     const message = text.trim();
@@ -80,8 +91,12 @@ export default function Assistant({ solarContext }) {
           <div className="assistant-avatar">✦</div>
           <div>
             <h2>AI Assistant</h2>
-            <span className="assistant-online">
-              <span /> Gemini connected
+            <span
+              className={`assistant-online ${
+                health?.gemini_configured ? "" : "offline"
+              }`}
+            >
+              <span /> {geminiStatus}
             </span>
           </div>
         </div>
@@ -143,7 +158,13 @@ export default function Assistant({ solarContext }) {
               {item.role === "user" ? "You" : "Solar AI"}
             </div>
             <div className="assistant-message-content">
-              {item.content}
+              {item.role === "assistant" ? (
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {item.content}
+                </ReactMarkdown>
+              ) : (
+                item.content
+              )}
             </div>
           </div>
         ))}

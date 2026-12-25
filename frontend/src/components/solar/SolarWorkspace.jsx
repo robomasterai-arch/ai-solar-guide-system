@@ -1,8 +1,13 @@
 ﻿import React, { useState } from "react";
 import SolarScene3D from "./SolarScene3D";
 
-const PANEL_CAPACITY = 550;
-const BATTERY_CAPACITY = 1.59;
+// Used until the user has calculated a system in the Solar Calculator.
+const DEFAULT_SYSTEM = {
+  panelCount: 1,
+  panelCapacityWatts: 550,
+  batteryCapacityKwh: 1.59,
+  loadWatts: 148,
+};
 
 const styles = {
   page: {
@@ -108,10 +113,16 @@ function getNumber(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-export default function SolarWorkspace() {
+export default function SolarWorkspace({ system }) {
+  const design = system ?? DEFAULT_SYSTEM;
+  const maxLoad = Math.max(
+    2000,
+    Math.ceil((design.loadWatts * 1.5) / 100) * 100
+  );
+
   const [sunlight, setSunlight] = useState(80);
   const [battery, setBattery] = useState(60);
-  const [load, setLoad] = useState(148);
+  const [load, setLoad] = useState(design.loadWatts);
   const [isNight, setIsNight] = useState(false);
 
   const [result, setResult] = useState(null);
@@ -131,10 +142,10 @@ export default function SolarWorkspace() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          panel_capacity_watts: PANEL_CAPACITY,
+          panel_capacity_watts: design.panelCapacityWatts,
           sunlight_percent: effectiveSunlight,
           load_watts: load,
-          battery_capacity_kwh: BATTERY_CAPACITY,
+          battery_capacity_kwh: design.batteryCapacityKwh,
           battery_soc_percent: battery,
           simulation_minutes: 15,
           grid_available: true,
@@ -145,7 +156,9 @@ export default function SolarWorkspace() {
 
       if (!response.ok) {
         throw new Error(
-          data.detail || data.message || "Simulation request failed."
+          typeof data.detail === "string"
+            ? data.detail
+            : "Simulation request failed."
         );
       }
 
@@ -179,6 +192,8 @@ export default function SolarWorkspace() {
   const solarToLoad = getNumber(solar.solar_to_load_watts);
   const batteryCharge = getNumber(solar.battery_charge_watts);
 
+  const gridExport = getNumber(solar.grid_export_watts);
+
   const batteryToLoad = getNumber(
     loadResult.battery_to_load_watts ??
       batteryResult.battery_to_load_watts
@@ -206,7 +221,11 @@ export default function SolarWorkspace() {
         <div>
           <h2 style={styles.title}>Solar System Workspace</h2>
           <p style={styles.subtitle}>
-            Interactive solar installation and energy simulation
+            {system ? "Your calculated system" : "Example system"}:{" "}
+            {design.panelCount}{" "}
+            {design.panelCount === 1 ? "panel" : "panels"} (
+            {design.panelCapacityWatts} W),{" "}
+            {design.batteryCapacityKwh} kWh battery
           </p>
         </div>
 
@@ -226,6 +245,7 @@ export default function SolarWorkspace() {
 
       {/* 3D installation */}
       <SolarScene3D
+        panelCount={design.panelCount}
         sunlightPercent={isNight ? 0 : sunlight}
         batterySoc={currentSoc}
         isNight={isNight}
@@ -282,7 +302,7 @@ export default function SolarWorkspace() {
             />
 
             <p style={styles.subtitle}>
-              Battery capacity: {BATTERY_CAPACITY} kWh
+              Battery capacity: {design.batteryCapacityKwh} kWh
             </p>
           </div>
 
@@ -296,8 +316,8 @@ export default function SolarWorkspace() {
               style={styles.range}
               type="range"
               min="0"
-              max="2000"
-              step="10"
+              max={maxLoad}
+              step="1"
               value={load}
               onChange={(event) =>
                 setLoad(Number(event.target.value))
@@ -370,7 +390,7 @@ export default function SolarWorkspace() {
       {result && (
         <>
           <section style={styles.panel}>
-            <h3 style={{ marginTop: 0 }}>Live Energy Readings</h3>
+            <h3 style={{ marginTop: 0 }}>Simulation Results</h3>
 
             <div style={styles.metrics}>
               <div style={styles.metric}>
@@ -405,6 +425,13 @@ export default function SolarWorkspace() {
                 <div style={styles.metricLabel}>Grid Import</div>
                 <div style={styles.metricValue}>
                   {gridImport.toFixed(0)} W
+                </div>
+              </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Grid Export</div>
+                <div style={styles.metricValue}>
+                  {gridExport.toFixed(0)} W
                 </div>
               </div>
 
@@ -444,7 +471,9 @@ export default function SolarWorkspace() {
                 <strong>Grid:</strong>{" "}
                 {gridImport > 0
                   ? `Supplying ${gridImport.toFixed(0)} W`
-                  : "Not importing power"}
+                  : gridExport > 0
+                    ? `Receiving ${gridExport.toFixed(0)} W`
+                    : "Not importing power"}
               </p>
 
               {unserved > 0 && (
