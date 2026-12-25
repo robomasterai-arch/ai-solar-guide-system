@@ -1,0 +1,17 @@
+﻿[
+  {"id":"fan","name":"Ceiling Fan","category":"Cooling","default_watts":75},
+  {"id":"led_9","name":"LED Bulb 9W","category":"Lighting","default_watts":9},
+  {"id":"led_15","name":"LED Bulb 15W","category":"Lighting","default_watts":15},
+  {"id":"tube","name":"LED Tube Light","category":"Lighting","default_watts":20},
+  {"id":"tv","name":"LED Television","category":"Entertainment","default_watts":100},
+  {"id":"fridge","name":"Refrigerator","category":"Kitchen","default_watts":200},
+  {"id":"ac_1ton","name":"1 Ton Inverter AC","category":"Cooling","default_watts":1000},
+  {"id":"ac_1_5ton","name":"1.5 Ton Inverter AC","category":"Cooling","default_watts":1500},
+  {"id":"washing_machine","name":"Washing Machine","category":"Laundry","default_watts":500},
+  {"id":"water_pump","name":"Water Pump","category":"Utility","default_watts":750},
+  {"id":"laptop","name":"Laptop","category":"Electronics","default_watts":65},
+  {"id":"desktop","name":"Desktop Computer","category":"Electronics","default_watts":250},
+  {"id":"iron","name":"Electric Iron","category":"Kitchen","default_watts":1000},
+  {"id":"microwave","name":"Microwave Oven","category":"Kitchen","default_watts":1200},
+  {"id":"water_heater","name":"Electric Water Heater","category":"Utility","default_watts":2000}
+]
