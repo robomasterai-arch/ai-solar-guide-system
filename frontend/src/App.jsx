@@ -1311,7 +1311,13 @@ function App() {
               </button>
             </div>
 
-            <AiApplianceInput onAdd={addFromAi} />
+            {health?.gemini_configured === false ? (
+              <p className="ai-off">
+                AI features are turned off. You can add appliances by hand.
+              </p>
+            ) : (
+              <AiApplianceInput onAdd={addFromAi} />
+            )}
 
             {catalogLoading && (
               <p>Loading appliance catalog...</p>

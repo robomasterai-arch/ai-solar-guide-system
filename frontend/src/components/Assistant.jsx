@@ -19,7 +19,7 @@ export default function Assistant({ solarContext, health }) {
         ? "Backend offline"
         : health.gemini_configured
           ? "Gemini key added"
-          : "Gemini key missing";
+          : "AI is turned off";
 
   async function sendMessage(text = input) {
     const message = text.trim();

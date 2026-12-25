@@ -1,8 +1,9 @@
 ﻿
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from config import settings
+from config import BASE_DIR, settings
 
 # API Routers
 from api.load_routes import router as load_router
@@ -52,20 +53,6 @@ app.include_router(orchestrator_router)
 
 
 # ==========================================
-# HOME
-# ==========================================
-
-@app.get("/")
-async def home():
-    return {
-        "message": "Welcome to Solar Guide AI",
-        "status": "online",
-        "version": settings.APP_VERSION,
-        "multi_agent_system": "enabled",
-    }
-
-
-# ==========================================
 # APPLICATION HEALTH
 # ==========================================
 
@@ -77,3 +64,24 @@ async def health_check():
         "gemini_configured": bool(settings.GEMINI_API_KEY),
         "multi_agent_system": "registered",
     }
+
+
+# ==========================================
+# FRONTEND
+# ==========================================
+
+# Online, one server gives both the API and the built website. On your own
+# computer the frontend runs separately, so this folder does not exist.
+FRONTEND_DIR = BASE_DIR.parent / "frontend" / "dist"
+
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True))
+else:
+    @app.get("/")
+    async def home():
+        return {
+            "message": "Welcome to Solar Guide AI",
+            "status": "online",
+            "version": settings.APP_VERSION,
+            "multi_agent_system": "enabled",
+        }

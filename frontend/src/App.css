@@ -1792,3 +1792,9 @@ body {
     font-size: 20px;
   }
 }
+
+.ai-off {
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #718078;
+}

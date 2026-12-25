@@ -36,7 +36,15 @@ The first five use local calculations and work without an API key.
 - **Backend:** Python, FastAPI, Google Gemini (`google-genai`)
 - **Frontend:** React, Vite, Three.js (React Three Fiber)
 
+## Put it online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/robomasterai-arch/ai-solar-guide-system)
+
+The app runs without AI features until you add `GEMINI_API_KEY` in the host's environment settings. Anyone who opens the site then uses your key's quota.
+
 ## Getting started
+
+On Windows, install Python and Node.js, download this repository, extract it, and double-click `START.bat`. For a manual setup, follow the steps below.
 
 You need [Python](https://www.python.org/), [Node.js](https://nodejs.org/) and a [Gemini API key](https://aistudio.google.com/apikey) for the AI features. The setup below was checked with Python 3.13 and Node.js 22.
 
