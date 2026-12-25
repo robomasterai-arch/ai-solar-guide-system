@@ -420,7 +420,8 @@ button {
   min-height: 100vh;
   display: flex;
   flex-direction: row;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden stops the side panels from staying in view */
+  overflow-x: clip;
 }
 
 .sidebar {
