@@ -4,6 +4,12 @@ AI-powered solar monitoring, simulation and multi-agent guidance platform.
 
 Enter your home appliances and Solar Guide AI estimates your electricity load, recommends solar panel, battery and inverter sizes, simulates the energy flow, and explains the results in plain language.
 
+## Demo
+
+[![Preview of Solar Guide AI: click to open the video](docs/demo-preview.gif)](docs/solar-guide-ai-demo.mp4)
+
+**[Watch the full demo with voice](docs/solar-guide-ai-demo.mp4)** (1 min 8 s). The AI response and prices shown are samples, and the voice is computer generated.
+
 ## Features
 
 - **Solar Calculator**: connected load, peak load, and daily and monthly energy use from a list of appliances
